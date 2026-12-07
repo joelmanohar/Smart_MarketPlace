@@ -3,6 +3,7 @@ package com.smartmarket.service;
 import com.smartmarket.dto.ProductRequest;
 import com.smartmarket.model.Product;
 import com.smartmarket.repository.ProductRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +22,7 @@ public class ProductService {
     }
 
     public List<Product> listAll() {
-        return repository.findAll();
+        return repository.findAll(Sort.by(Sort.Direction.ASC, "id"));
     }
 
     public Optional<Product> findById(String id) {

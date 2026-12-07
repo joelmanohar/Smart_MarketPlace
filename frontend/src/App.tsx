@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import Header from './components/Header';
+import Header, { type AppView } from './components/Header';
 import Hero from './components/Hero';
 import Filters from './components/Filters';
 import ProductCard from './components/ProductCard';
 import PerfPanel from './components/PerfPanel';
+import LabsView from './components/LabsView';
+import AnalyticsView from './components/AnalyticsView';
 import Footer from './components/Footer';
 import { CartDrawer, ProductModal, SellModal } from './components/Modals';
 import { baselineSearch, createProduct, fetchProducts, logEvent, purchaseProduct, sortResults } from './api/client';
@@ -33,6 +35,7 @@ export default function App() {
   const [ordered, setOrdered] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [mobileFilters, setMobileFilters] = useState(false);
+  const [view, setView] = useState<AppView>('shop');
 
   const toast = (msg: string) => {
     const id = Date.now() + Math.random();
@@ -129,59 +132,72 @@ export default function App() {
   return (
     <div className="app">
       <Header
+        view={view}
+        onView={setView}
         query={filters.q}
         onQuery={(q) => setFilters((f) => ({ ...f, q }))}
-        onSearch={() => { logEvent('SEARCH', filters.q); document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' }); }}
+        onSearch={() => { setView('shop'); logEvent('SEARCH', filters.q); document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' }); }}
         category={filters.category}
         onCategory={(c) => setFilters((f) => ({ ...f, category: c }))}
         cartCount={cartCount}
         onOpenCart={() => { setOrdered(false); setCartOpen(true); }}
         onOpenSell={() => setSellOpen(true)}
-        onHome={() => { setFilters(DEFAULT_FILTERS); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+        onHome={() => { setView('shop'); setFilters(DEFAULT_FILTERS); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
       />
 
       <main>
-        <Hero onShopLaptops={shopLaptops} onSell={() => setSellOpen(true)} />
+        {view === 'labs' ? (
+          <LabsView catalogue={catalogue} />
+        ) : view === 'analytics' ? (
+          <AnalyticsView
+            catalogue={catalogue}
+            onStockUpdated={(id, stock) => setCatalogue((list) => list.map((p) => (p.id === id ? { ...p, stock, version: p.version + 1 } : p)))}
+          />
+        ) : (
+          <>
+            <Hero onShopLaptops={shopLaptops} onSell={() => setSellOpen(true)} />
 
-        <section className="shop" id="products" aria-label="Products">
-          <div className="shop-head">
-            <h2>{filters.category === 'ALL' ? 'All Products' : filters.category} <span>· {results.length} found</span></h2>
-            <button className="btn btn-light mobile-only" type="button" onClick={() => setMobileFilters((v) => !v)}>{mobileFilters ? 'Hide filters' : '⚙️ Filters'}</button>
-          </div>
-          <div className="shop-body">
-            <div className={mobileFilters ? 'show' : ''} style={{ display: mobileFilters ? 'block' : undefined }}>
-              <Filters filters={filters} onChange={setFilters} resultCount={results.length} totalCount={catalogue.length} />
-            </div>
-            <div className="shop-main">
-              {loading ? (
-                <div className="empty"><div className="spinner" aria-label="Loading products" /><p>Loading products…</p></div>
-              ) : results.length === 0 ? (
-                <div className="empty">
-                  <div className="empty-icon">🔍</div>
-                  <h3>No products match your filters</h3>
-                  <p>Try a different search or clear the filters to see the full catalogue.</p>
-                  <button className="btn btn-primary" type="button" onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</button>
+            <section className="shop" id="products" aria-label="Products">
+              <div className="shop-head">
+                <h2>{filters.category === 'ALL' ? 'All Products' : filters.category} <span>· {results.length} found</span></h2>
+                <button className="btn btn-light mobile-only" type="button" onClick={() => setMobileFilters((v) => !v)}>{mobileFilters ? 'Hide filters' : '⚙️ Filters'}</button>
+              </div>
+              <div className="shop-body">
+                <div className={mobileFilters ? 'show' : ''} style={{ display: mobileFilters ? 'block' : undefined }}>
+                  <Filters filters={filters} onChange={setFilters} resultCount={results.length} totalCount={catalogue.length} />
                 </div>
-              ) : (
-                <div className="grid">
-                  {results.map((p) => (
-                    <ProductCard key={p.id} product={p} wished={wishlist.includes(p.id)} onWish={toggleWish}
-                      onOpen={(prod) => { setSelected(prod); logEvent('VIEW', undefined, prod.id); }}
-                      onAdd={(prod) => addToCart(prod)} />
-                  ))}
+                <div className="shop-main">
+                  {loading ? (
+                    <div className="empty"><div className="spinner" aria-label="Loading products" /><p>Loading products…</p></div>
+                  ) : results.length === 0 ? (
+                    <div className="empty">
+                      <div className="empty-icon">🔍</div>
+                      <h3>No products match your filters</h3>
+                      <p>Try a different search or clear the filters to see the full catalogue.</p>
+                      <button className="btn btn-primary" type="button" onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</button>
+                    </div>
+                  ) : (
+                    <div className="grid">
+                      {results.map((p) => (
+                        <ProductCard key={p.id} product={p} wished={wishlist.includes(p.id)} onWish={toggleWish}
+                          onOpen={(prod) => { setSelected(prod); logEvent('VIEW', undefined, prod.id); }}
+                          onAdd={(prod) => addToCart(prod)} />
+                      ))}
+                    </div>
+                  )}
+                  <PerfPanel metrics={metrics} fromApi={fromApi} />
                 </div>
-              )}
-              <PerfPanel metrics={metrics} fromApi={fromApi} />
-            </div>
-          </div>
-        </section>
+              </div>
+            </section>
 
-        <section className="perks" aria-label="Why SmartMarket">
-          <div className="perk"><span>🛡️</span><b>Buyer Protection</b><p>Full refund if your order doesn't arrive as described.</p></div>
-          <div className="perk"><span>🚚</span><b>Fast Delivery</b><p>Free delivery above ₹499. 2–4 days across India.</p></div>
-          <div className="perk"><span>💳</span><b>Secure Payments</b><p>UPI, cards, net banking &amp; cash on delivery.</p></div>
-          <div className="perk"><span>↩️</span><b>Easy Returns</b><p>7-day no-questions-asked returns on most products.</p></div>
-        </section>
+            <section className="perks" aria-label="Why SmartMarket">
+              <div className="perk"><span>🛡️</span><b>Buyer Protection</b><p>Full refund if your order doesn't arrive as described.</p></div>
+              <div className="perk"><span>🚚</span><b>Fast Delivery</b><p>Free delivery above ₹499. 2–4 days across India.</p></div>
+              <div className="perk"><span>💳</span><b>Secure Payments</b><p>UPI, cards, net banking &amp; cash on delivery.</p></div>
+              <div className="perk"><span>↩️</span><b>Easy Returns</b><p>7-day no-questions-asked returns on most products.</p></div>
+            </section>
+          </>
+        )}
       </main>
 
       <Footer />

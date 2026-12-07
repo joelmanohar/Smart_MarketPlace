@@ -1,6 +1,10 @@
 import { CATEGORY_LABELS, type Category } from '../types';
 
+export type AppView = 'shop' | 'labs' | 'analytics';
+
 interface Props {
+  view: AppView;
+  onView: (v: AppView) => void;
   query: string;
   onQuery: (v: string) => void;
   onSearch: () => void;
@@ -73,17 +77,38 @@ export default function Header(p: Props) {
         </div>
 
         <nav className="cat-nav" aria-label="Categories">
-          {NAV_CATS.map((c) => (
+          <button
+            className={p.view === 'shop' && p.category === 'ALL' ? 'active' : ''}
+            onClick={() => { p.onView('shop'); p.onCategory('ALL'); }}
+            type="button"
+          >
+            🛍️ Shop
+          </button>
+          {NAV_CATS.filter((c) => c !== 'ALL').map((c) => (
             <button
               key={c}
-              className={p.category === c ? 'active' : ''}
-              onClick={() => p.onCategory(c)}
+              className={p.view === 'shop' && p.category === c ? 'active' : ''}
+              onClick={() => { p.onView('shop'); p.onCategory(c); }}
               type="button"
             >
               {CATEGORY_LABELS[c]}
             </button>
           ))}
-          <span className="cat-nav-right">Today's Deals ⚡</span>
+          <button
+            className={p.view === 'labs' ? 'active' : ''}
+            onClick={() => p.onView('labs')}
+            type="button"
+          >
+            🧪 Labs (S1–S12)
+          </button>
+          <button
+            className={p.view === 'analytics' ? 'active' : ''}
+            onClick={() => p.onView('analytics')}
+            type="button"
+          >
+            📊 Analytics &amp; M1/M2
+          </button>
+          <span className="cat-nav-right">26CS5206E ⚡</span>
         </nav>
       </header>
     </>
